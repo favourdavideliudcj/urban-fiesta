@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neon Snake</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    h1 {
+      margin-bottom: 10px;
+      letter-spacing: 3px;
+      color: #10b981;
+      text-shadow: 0 0 12px rgba(16, 185, 129, 0.5);
+    }
+    .scoreboard {
+      display: flex;
+      justify-content: space-between;
+      width: 400px;
+      margin-bottom: 12px;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+    canvas {
+      background-color: #111827;
+      border: 2px solid #10b981;
+      border-radius: 8px;
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.2);
+      display: block;
+    }
+    .controls {
+      margin-top: 14px;
+      font-size: 0.9rem;
+      color: #94a3b8;
+    }
+    button {
+      margin-top: 12px;
+      padding: 8px 20px;
+      font-size: 1rem;
+      font-weight: bold;
+      color: #090d16;
+      background-color: #10b981;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      display: none;
+    }
+    button:hover {
+      background-color: #34d399;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>NEON SNAKE</h1>
+  <div class="scoreboard">
+    <span>Score: <span id="score">0</span></span>
+    <span>Best: <span id="highScore">0</span></span>
+  </div>
+  <canvas id="gameCanvas" width="400" height="400"></canvas>
+  <button id="restartBtn" onclick="resetGame()">Play Again</button>
+  <p class="controls">Use <strong>Arrow Keys</strong> or <strong>W A S D</strong> to steer.</p>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const highScoreEl = document.getElementById("highScore");
+    const restartBtn = document.getElementById("restartBtn");
+
+    const gridSize = 20;
+    const tileCount = canvas.width / gridSize;
+
+    let snake = [];
+    let food = { x: 15, y: 15 };
+    let dx = 0;
+    let dy = 0;
+    let score = 0;
+    let highScore = localStorage.getItem("snakeHighScore") || 0;
+    let gameInterval;
+    let isGameOver = false;
+    let changingDirection = false;
+
+    highScoreEl.textContent = highScore;
+
+    function resetGame() {
+      snake = [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 }
+      ];
+      dx = 1;
+      dy = 0;
+      score = 0;
+      isGameOver = false;
+      scoreEl.textContent = score;
+      restartBtn.style.display = "none";
+      spawnFood();
+      clearInterval(gameInterval);
+      gameInterval = setInterval(gameLoop, 100);
+    }
+
+    function spawnFood() {
+      food = {
+        x: Math.floor(Math.random() * tileCount),
+        y: Math.floor(Math.random() * tileCount)
+      };
+      // Prevent food from spawning on the snake
+      for (let part of snake) {
+        if (part.x === food.x && part.y === food.y) {
+          spawnFood();
+          break;
+        }
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (changingDirection) return;
+      const key = e.key.toLowerCase();
+
+      if ((key === "arrowleft" || key === "a") && dx === 0) {
+        dx = -1; dy = 0; changingDirection = true;
+      } else if ((key === "arrowup" || key === "w") && dy === 0) {
+        dx = 0; dy = -1; changingDirection = true;
+      } else if ((key === "arrowright" || key === "d") && dx === 0) {
+        dx = 1; dy = 0; changingDirection = true;
+      } else if ((key === "arrowdown" || key === "s") && dy === 0) {
+        dx = 0; dy = 1; changingDirection = true;
+      }
+    });
+
+    function gameLoop() {
+      if (isGameOver) return;
+      changingDirection = false;
+
+      const head = { x: snake[0].x + dx, y: snake[0].y + dy };
+
+      // Check wall or self collision
+      if (
+        head.x < 0 || head.x >= tileCount ||
+        head.y < 0 || head.y >= tileCount ||
+        snake.some(part => part.x === head.x && part.y === head.y)
+      ) {
+        endGame();
+        return;
+      }
+
+      snake.unshift(head);
+
+      // Check food collision
+      if (head.x === food.x && head.y === food.y) {
+        score += 10;
+        scoreEl.textContent = score;
+        if (score > highScore) {
+          highScore = score;
+          highScoreEl.textContent = highScore;
+          localStorage.setItem("snakeHighScore", highScore);
+        }
+        spawnFood();
+      } else {
+        snake.pop();
+      }
+
+      draw();
+    }
+
+    function draw() {
+      // Clear background
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw food
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(
+        food.x * gridSize + gridSize / 2,
+        food.y * gridSize + gridSize / 2,
+        gridSize / 2.4,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+
+      // Draw snake
+      snake.forEach((part, index) => {
+        ctx.fillStyle = index === 0 ? "#34d399" : "#10b981";
+        ctx.fillRect(
+          part.x * gridSize + 1,
+          part.y * gridSize + 1,
+          gridSize - 2,
+          gridSize - 2
+        );
+      });
+    }
+
+    function endGame() {
+      isGameOver = true;
+      clearInterval(gameInterval);
+      ctx.fillStyle = "rgba(9, 13, 22, 0.75)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 28px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 10);
+      restartBtn.style.display = "inline-block";
+    }
+
+    resetGame();
+  </script>
+</body>
+</html>
